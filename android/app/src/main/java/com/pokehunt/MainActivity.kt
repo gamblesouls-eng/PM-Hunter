@@ -26,7 +26,8 @@ import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 
-/** Setting up, and nothing else: the title, a pill for each permission it needs (what
+/** Reskin filter settings are edited in the native Android dialog below.
+ * Setting up, and nothing else: the title, a pill for each permission it needs (what
  *  it says, and a tap opens where it's allowed), and the Discord webhook's. The hunt
  *  itself is the pill floating over Roblox (HuntService), which keeps it up to date. */
 class MainActivity : Activity() {
