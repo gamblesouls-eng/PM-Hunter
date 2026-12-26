@@ -31,8 +31,10 @@ object Hunt {
 
     fun webhook(ctx: Context): String = config(ctx)?.optString("webhook", "") ?: ""
 
-    fun reskinFilterEnabled(ctx: Context): Boolean =
-        config(ctx)?.optBoolean("reskin_filter_enabled", false) ?: false
+    fun reskinFilterEnabled(ctx: Context): Boolean {
+        val cfg = config(ctx) ?: return false
+        return cfg.optBoolean("reskin_filter_enabled", cfg.optString("reskin_filter").isNotBlank())
+    }
 
     fun reskinFilter(ctx: Context): String =
         config(ctx)?.optString("reskin_filter", "") ?: ""

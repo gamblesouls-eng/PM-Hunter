@@ -99,7 +99,7 @@ impl Config {
             .filter(|s| !s.is_empty())
             .map(String::from)
             .collect();
-        let filter_enabled = raw.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or(false);
+        let filter_enabled = raw.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or(!filter.is_empty());
         if filter_enabled {
             notify.retain(|r| r != &auto_catch());
             if !filter.is_empty() {

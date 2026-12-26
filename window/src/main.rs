@@ -412,7 +412,7 @@ impl Hunt {
         };
         hunt.hook = hunt.hook_saved();
         if let Some(cfg) = read_json(&hunt.paths.config) {
-            hunt.filter_enabled = cfg.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or(false);
+            hunt.filter_enabled = cfg.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or_else(|| cfg.get("reskin_filter").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()));
             hunt.filter_edit = cfg.get("reskin_filter").and_then(Value::as_str).unwrap_or("").to_string();
         }
         hunt.check_update();
@@ -1365,7 +1365,7 @@ impl Hunt {
             }
             let words = note.map(|(n, _)| n).unwrap_or(if self.hook.is_empty() { "Discord webhook" } else { "Webhook on" });
             painter.text(pos2(inner.min.x, cy), Align2::LEFT_CENTER, words, text_font, c.dim);
-            let resp = ui.interact(hook_box, Id::new("hookbox"), Sense::click());
+            let resp = ui.interact(hook_box, Id::new("hookbox"), Sense::click()).on_hover_text("Left click: webhook · Right click: reskin filter settings");
             if resp.secondary_clicked() {
                 self.filter_open = true;
             } else if resp.on_hover_cursor(CursorIcon::Text).clicked() {
