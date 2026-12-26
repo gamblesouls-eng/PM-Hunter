@@ -196,7 +196,9 @@ mod tests {
         let c = Config::parse(r#"{"webhook": "https://x", "targets": [{"species": "Mew"}], "catch": {"max_balls": 2}}"#).unwrap();
         assert_eq!(c.webhook, "https://x");
         assert!(c.targets.is_empty());
-        assert_eq!(c.notify, vec![auto_catch()]);
+        let mut expected = vec![auto_catch()];
+        expected.push(json!({"species": "legendary", "reskin": "any", "gradient": "any"}).as_object().unwrap().clone());
+        assert_eq!(c.notify, expected);
         assert_eq!(c.num("max_balls"), 6767.0);
         assert_eq!(Config::parse("not json").unwrap().webhook, "");
     }
@@ -204,7 +206,9 @@ mod tests {
     #[test]
     fn an_empty_config_catches_reskins_with_gradients() {
         let c = Config::parse(r#"{"webhook": "", "targets": [], "notify": []}"#).unwrap();
-        assert_eq!(c.notify, vec![auto_catch()]);
+        let mut expected = vec![auto_catch()];
+        expected.push(json!({"species": "legendary", "reskin": "any", "gradient": "any"}).as_object().unwrap().clone());
+        assert_eq!(c.notify, expected);
         assert_eq!(c.str("first_ball"), "Quick Ball");
         assert_eq!(c.num("max_balls"), 6767.0);
         assert_eq!(c.num("max_turns"), 6767.0);
@@ -233,7 +237,9 @@ mod tests {
     #[test]
     fn mistakes_are_said() {
         assert!(Config::with_rules(r#"{"targets": [{"specie": "Mew"}]}"#).unwrap_err().contains("unknown field(s) specie"));
-        assert!(Config::with_rules(r#"{"catch_reskin_gradient": false}"#).unwrap_err().contains("nothing to hunt for"));
+        let c = Config::with_rules(r#"{"catch_reskin_gradient": false}"#).unwrap();
+        assert_eq!(c.notify.len(), 1);
+        assert!(c.notify.iter().any(|r| r.get("species").and_then(Value::as_str) == Some("legendary")));
         // a legendary needs a reskin and a gradient too, as every Pokemon
         let c = Config::with_rules(r#"{"notify": [{"species": "legendary", "reskin": "any"},
                                              {"species": "legendary", "gradient": "any"},
