@@ -88,6 +88,12 @@ object Hunt {
         HuntService.instance?.stopHunt()
     }
 
+    /** Fully stop Poopihunt, including its accessibility and screen-capture services. */
+    fun shutdown(ctx: Context) {
+        HuntService.instance?.shutdown()
+        ctx.stopService(android.content.Intent(ctx, CaptureService::class.java))
+    }
+
     /** The tile shows whether a hunt is on. */
     fun refreshTile(ctx: Context) =
         TileService.requestListeningState(ctx, ComponentName(ctx, HuntTile::class.java))

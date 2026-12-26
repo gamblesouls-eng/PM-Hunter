@@ -187,6 +187,21 @@ class MainActivity : Activity() {
         rows.addView(row("Reskin filter", false, "Configure") { showReskinFilterDialog() })
         rows.addView(View(this), LinearLayout.LayoutParams(1, dp(12)))
         rows.addView(hookRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        rows.addView(View(this), LinearLayout.LayoutParams(1, dp(20)))
+        rows.addView(row("Exit Poopihunt", false, "Exit") { confirmExit() })
+    }
+
+    /** Stop the hunt and its Android services before leaving the app. */
+    private fun confirmExit() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Exit Poopihunt?")
+            .setMessage("This stops the hunt, ends screen capture, and turns off Poopihunt's Accessibility service. You'll need to enable Accessibility again next time you want to hunt.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Exit") { _, _ ->
+                Hunt.shutdown(this)
+                finishAndRemoveTask()
+            }
+            .show()
     }
 
     /** Native Android editor; shares the same config keys as the desktop build. */

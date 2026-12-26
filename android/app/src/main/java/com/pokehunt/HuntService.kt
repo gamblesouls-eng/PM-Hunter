@@ -194,6 +194,13 @@ class HuntService : AccessibilityService(), Phone {
         endHunter()
     }
 
+    /** Stop all work, remove the floating pill, and unregister this accessibility service. */
+    fun shutdown() {
+        stopHunt()
+        hideButton()
+        disableSelf()
+    }
+
     private fun endHunter() {
         hunter?.stop()
         hunter = null
