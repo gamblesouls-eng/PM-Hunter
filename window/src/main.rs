@@ -282,6 +282,9 @@ struct Hunt {
     hook_edit: String,
     hook_open: bool,
     hook_note: Option<(&'static str, Instant)>,
+    filter_open: bool,
+    filter_enabled: bool,
+    filter_edit: String,
 
     update: Option<Map<String, Value>>,
     note: String,
@@ -371,6 +374,9 @@ impl Hunt {
             hook_edit: String::new(),
             hook_open: false,
             hook_note: None,
+            filter_open: false,
+            filter_enabled: false,
+            filter_edit: String::new(),
             update: None,
             note: String::new(),
             installer: None,
@@ -405,6 +411,10 @@ impl Hunt {
             paths,
         };
         hunt.hook = hunt.hook_saved();
+        if let Some(cfg) = read_json(&hunt.paths.config) {
+            hunt.filter_enabled = cfg.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or(false);
+            hunt.filter_edit = cfg.get("reskin_filter").and_then(Value::as_str).unwrap_or("").to_string();
+        }
         hunt.check_update();
         if let (Some(smoke), true) = (hunt.smoke.as_mut(), hunt.intro.is_some()) {
             smoke.after = INTRO_END + 0.8;
@@ -624,6 +634,62 @@ impl Hunt {
         read_json(&self.paths.config)
             .and_then(|c| c.get("webhook").and_then(Value::as_str).map(String::from))
             .unwrap_or_default()
+    }
+
+    fn filter_done(&mut self) {
+        let names = self.filter_edit.split(',').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>();
+        if self.filter_enabled && names.is_empty() {
+            self.note = "Add at least one reskin, or turn the filter off.".into();
+            return;
+        }
+        let Some(mut cfg) = read_json(&self.paths.config) else {
+            self.note = "config.json has a mistake".into();
+            return;
+        };
+        cfg.insert("reskin_filter_enabled".into(), Value::Bool(self.filter_enabled));
+        cfg.insert("reskin_filter".into(), Value::String(names.join(", ")));
+        write_json(&self.paths.config, &cfg);
+        self.filter_edit = names.join(", ");
+        self.restart();
+        self.note = "Reskin filter saved".into();
+    }
+
+    fn filter_window(&mut self, ctx: &egui::Context) {
+        if !self.filter_open { return; }
+        let mut open = true;
+        let mut enabled = self.filter_enabled;
+        let mut entries = self.filter_edit.clone();
+        let mut save = false;
+        let viewport = egui::ViewportBuilder::default()
+            .with_title("Reskin Filter")
+            .with_inner_size([420.0, 300.0])
+            .with_resizable(false);
+        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("reskin-filter"), viewport, |ctx, _| {
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                open = false;
+            }
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.heading("Reskin Filter");
+                ui.label("When enabled, only listed reskins with any gradient are caught.");
+                ui.checkbox(&mut enabled, "Enable whitelist");
+                ui.add_enabled_ui(enabled, |ui| {
+                    ui.label("Reskin names (separate them with commas):");
+                    ui.add(egui::TextEdit::multiline(&mut entries).desired_rows(5).desired_width(f32::INFINITY));
+                });
+                ui.label("When disabled, the original catch-all reskin + gradient rule is used.");
+                ui.horizontal(|ui| {
+                    if ui.button("Save").clicked() { save = true; open = false; }
+                    if ui.button("Cancel").clicked() { open = false; }
+                });
+            });
+        });
+        self.filter_open = open;
+        if save {
+            self.filter_enabled = enabled;
+            self.filter_edit = entries;
+            self.filter_done();
+        }
     }
 
     fn hook_done(&mut self) {
@@ -1300,7 +1366,9 @@ impl Hunt {
             let words = note.map(|(n, _)| n).unwrap_or(if self.hook.is_empty() { "Discord webhook" } else { "Webhook on" });
             painter.text(pos2(inner.min.x, cy), Align2::LEFT_CENTER, words, text_font, c.dim);
             let resp = ui.interact(hook_box, Id::new("hookbox"), Sense::click());
-            if resp.on_hover_cursor(CursorIcon::Text).clicked() {
+            if resp.secondary_clicked() {
+                self.filter_open = true;
+            } else if resp.on_hover_cursor(CursorIcon::Text).clicked() {
                 self.hook_open = true;
                 self.hook_edit = self.hook.clone();
                 ctx.memory_mut(|m| m.request_focus(Id::new("hook")));
@@ -1422,6 +1490,7 @@ impl eframe::App for Hunt {
                 None => self.draw(ui),
             }
         });
+        self.filter_window(ctx);
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

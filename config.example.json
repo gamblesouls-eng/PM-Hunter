@@ -1,4 +1,5 @@
 {
   "webhook": "",
-  "reskin_filter": "Doodle, Dream Eater"
+  "reskin_filter_enabled": false,
+  "reskin_filter": ""
 }

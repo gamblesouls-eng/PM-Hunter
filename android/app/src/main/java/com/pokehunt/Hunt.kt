@@ -26,8 +26,32 @@ object Hunt {
 
     val running get() = HuntService.instance?.hunter != null
 
-    fun webhook(ctx: Context): String =
-        runCatching { org.json.JSONObject(configFile(ctx).readText()).optString("webhook", "") }.getOrDefault("")
+    private fun config(ctx: Context) =
+        runCatching { org.json.JSONObject(configFile(ctx).readText()) }.getOrNull()
+
+    fun webhook(ctx: Context): String = config(ctx)?.optString("webhook", "") ?: ""
+
+    fun reskinFilterEnabled(ctx: Context): Boolean =
+        config(ctx)?.optBoolean("reskin_filter_enabled", false) ?: false
+
+    fun reskinFilter(ctx: Context): String =
+        config(ctx)?.optString("reskin_filter", "") ?: ""
+
+    /** Save the whitelist shared with the desktop build. */
+    fun saveReskinFilter(ctx: Context, enabled: Boolean, entries: String): String {
+        val names = entries.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (enabled && names.isEmpty()) return "Add at least one reskin, or turn the filter off"
+        val file = configFile(ctx)
+        val cfg = config(ctx) ?: return "config.json has a mistake"
+        cfg.put("reskin_filter_enabled", enabled)
+        cfg.put("reskin_filter", names.joinToString(", "))
+        file.writeText(cfg.toString(2))
+        if (running) {
+            stop()
+            Thread { start(ctx) }.start()
+        }
+        return "Reskin filter saved"
+    }
 
     /** The pill's webhook box: saved in config.json (a hunt that's on starts again with
      *  it). What to say about it, or null for nothing to save. */

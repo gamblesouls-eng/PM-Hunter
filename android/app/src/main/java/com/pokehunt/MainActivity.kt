@@ -183,7 +183,47 @@ class MainActivity : Activity() {
             rows.addView(row("Screen capture", false, "Allow") { askCapture() })
             rows.addView(View(this), LinearLayout.LayoutParams(1, dp(12)))
         }
+        rows.addView(row("Reskin filter", false, "Configure") { showReskinFilterDialog() })
+        rows.addView(View(this), LinearLayout.LayoutParams(1, dp(12)))
         rows.addView(hookRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    /** Native Android editor; shares the same config keys as the desktop build. */
+    private fun showReskinFilterDialog() {
+        val enabled = android.widget.CheckBox(this).apply {
+            text = "Enable whitelist"
+            setTextColor(INK)
+            isChecked = Hunt.reskinFilterEnabled(this@MainActivity)
+        }
+        val entries = android.widget.EditText(this).apply {
+            setTextColor(INK)
+            setHintTextColor(DIM)
+            hint = "Reskin names, separated by commas"
+            setText(Hunt.reskinFilter(this@MainActivity))
+            minLines = 3
+            maxLines = 6
+            gravity = android.view.Gravity.TOP
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            background = GradientDrawable().apply { setColor(BOXED); cornerRadius = dp(18).toFloat() }
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(enabled)
+            addView(words("Only listed reskins with any gradient will be caught. Turn it off to restore the default catch-all rule.", 13f, DIM))
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, dp(10)))
+            addView(entries, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Reskin Filter")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val result = Hunt.saveReskinFilter(this, enabled.isChecked, entries.text.toString())
+                Toast.makeText(this, result, Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     /** Screen capture: Android asks; once it's up the hunt starts, and Roblox comes up. */

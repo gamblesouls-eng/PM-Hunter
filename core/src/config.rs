@@ -53,7 +53,7 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         let raw: Map<String, Value> = serde_json::from_str(text).unwrap_or_default();
         let mut kept = Map::new();
-        for key in ["webhook", "reskin_filter"] {
+        for key in ["webhook", "reskin_filter", "reskin_filter_enabled"] {
             if let Some(v) = raw.get(key) {
                 kept.insert(key.to_string(), v.clone());
             }
@@ -99,10 +99,13 @@ impl Config {
             .filter(|s| !s.is_empty())
             .map(String::from)
             .collect();
-        if !filter.is_empty() {
+        let filter_enabled = raw.get("reskin_filter_enabled").and_then(Value::as_bool).unwrap_or(false);
+        if filter_enabled {
             notify.retain(|r| r != &auto_catch());
-            let rule = json!({"reskin": filter, "gradient": "any"});
-            notify.push(rule.as_object().unwrap().clone());
+            if !filter.is_empty() {
+                let rule = json!({"reskin": filter, "gradient": "any"});
+                notify.push(rule.as_object().unwrap().clone());
+            }
         } else if raw.get("catch_reskin_gradient").and_then(Value::as_bool).unwrap_or(true) && !notify.contains(&auto_catch()) {
             notify.push(auto_catch());
         }
@@ -198,7 +201,7 @@ mod tests {
 
     #[test]
     fn reskin_filter_only_catches_listed_reskins_with_a_gradient() {
-        let c = Config::parse(r#"{"webhook": "", "reskin_filter": "Doodle, Dream Eater"}"#).unwrap();
+        let c = Config::parse(r#"{"webhook": "", "reskin_filter_enabled": true, "reskin_filter": "Doodle, Dream Eater"}"#).unwrap();
         assert_eq!(c.notify.len(), 1);
         let doodle = crate::rules::Enc { reskin: "Doodle".into(), gradient: "Mirage".into(), ..Default::default() };
         let other = crate::rules::Enc { reskin: "Life".into(), gradient: "Mirage".into(), ..Default::default() };
