@@ -109,6 +109,19 @@ impl Config {
         } else if raw.get("catch_reskin_gradient").and_then(Value::as_bool).unwrap_or(true) && !notify.contains(&auto_catch()) {
             notify.push(auto_catch());
         }
+
+        // Legendary and Mythical Pokemon always bypass the reskin whitelist, but still
+        // need both a reskin and a gradient. "legendary" expands to the built-in
+        // legendary + mythical species list in rules::field_ok.
+        let rare_reskin_gradient = json!({
+            "species": "legendary",
+            "reskin": "any",
+            "gradient": "any"
+        }).as_object().unwrap().clone();
+        if !notify.contains(&rare_reskin_gradient) {
+            notify.push(rare_reskin_gradient);
+        }
+
         if targets.is_empty() && notify.is_empty() {
             return Err("config.json: nothing to hunt for (no targets, and nothing to catch)".into());
         }
@@ -202,13 +215,19 @@ mod tests {
     #[test]
     fn reskin_filter_only_catches_listed_reskins_with_a_gradient() {
         let c = Config::parse(r#"{"webhook": "", "reskin_filter_enabled": true, "reskin_filter": "Doodle, Dream Eater"}"#).unwrap();
-        assert_eq!(c.notify.len(), 1);
-        let doodle = crate::rules::Enc { reskin: "Doodle".into(), gradient: "Mirage".into(), ..Default::default() };
-        let other = crate::rules::Enc { reskin: "Life".into(), gradient: "Mirage".into(), ..Default::default() };
-        let no_gradient = crate::rules::Enc { reskin: "Doodle".into(), ..Default::default() };
+        assert_eq!(c.notify.len(), 2);
+        let doodle = crate::rules::Enc { species: "Pikachu".into(), reskin: "Doodle".into(), gradient: "Mirage".into(), ..Default::default() };
+        let other = crate::rules::Enc { species: "Pikachu".into(), reskin: "Life".into(), gradient: "Mirage".into(), ..Default::default() };
+        let no_gradient = crate::rules::Enc { species: "Pikachu".into(), reskin: "Doodle".into(), ..Default::default() };
+        let legendary = crate::rules::Enc { species: "Mewtwo".into(), reskin: "Life".into(), gradient: "Mirage".into(), ..Default::default() };
+        let mythical = crate::rules::Enc { species: "Mew".into(), reskin: "Life".into(), gradient: "Mirage".into(), ..Default::default() };
+        let legendary_no_gradient = crate::rules::Enc { species: "Mewtwo".into(), reskin: "Life".into(), ..Default::default() };
         assert!(crate::rules::wanted(&doodle, &c.notify).is_some());
         assert!(crate::rules::wanted(&other, &c.notify).is_none());
         assert!(crate::rules::wanted(&no_gradient, &c.notify).is_none());
+        assert!(crate::rules::wanted(&legendary, &c.notify).is_some());
+        assert!(crate::rules::wanted(&mythical, &c.notify).is_some());
+        assert!(crate::rules::wanted(&legendary_no_gradient, &c.notify).is_none());
     }
 
     #[test]
