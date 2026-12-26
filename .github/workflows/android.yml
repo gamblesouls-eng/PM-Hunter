@@ -49,3 +49,5 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# Keep Android build checks enabled for future changes to the mobile app.
