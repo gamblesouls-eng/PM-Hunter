@@ -73,6 +73,7 @@ class HuntService : AccessibilityService(), Phone {
     override fun onServiceConnected() {
         instance = this
         Log.file = File(filesDir, "hunt.log")
+        Log.noEncounterWatchdog = { main { checkAndRecoverPauseMenu() } }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("finds", "Wanted Pokemon", NotificationManager.IMPORTANCE_HIGH))
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -132,6 +133,7 @@ class HuntService : AccessibilityService(), Phone {
 
     override fun onDestroy() {
         stopHunt()
+        Log.noEncounterWatchdog = null
         instance = null
         super.onDestroy()
     }
@@ -440,6 +442,70 @@ class HuntService : AccessibilityService(), Phone {
     private val MAX_WIDTH = 2000
     @Volatile private var shrink = 1.0  // screen px per screenshot px
     private var failures = 0
+
+    @Volatile private var pauseRecoveryRunning = false
+    @Volatile private var lastPauseRecovery = 0.0
+
+    /**
+     * A rare mis-tap can leave Roblox's People/pause menu open. Only run this
+     * after the hunter reports three minutes without an encounter, and only
+     * tap when OCR confirms the actual Roblox pause menu is visible.
+     */
+    private fun checkAndRecoverPauseMenu() {
+        if (hunter?.running() != true || pauseRecoveryRunning || now() - lastPauseRecovery < 180.0) return
+        lastPauseRecovery = now()
+        pauseRecoveryRunning = true
+        Thread({
+            try {
+                if (rootInActiveWindow?.packageName?.toString() != ROBLOX || hunter?.running() != true) return@Thread
+                val before = grab()
+                val labels = ocr(before).map { it.text.lowercase(Locale.ROOT) }
+                val menuOpen = labels.any { it == "resume" || it.contains("resume") } &&
+                    labels.any { it.contains("leave") } &&
+                    labels.any { it.contains("respawn") } &&
+                    labels.any { it.contains("people") }
+                if (!menuOpen) {
+                    Log.print("  (3-minute no-encounter check: Roblox pause menu not detected; no tap made)")
+                    return@Thread
+                }
+
+                Log.print("  (3-minute no-encounter check: Roblox pause menu detected; trying the Roblox menu icon)")
+                // The Roblox logo/menu button is at the top-left in the supplied screenshot.
+                tap(before.width * 0.085, before.height * 0.09)
+                Thread.sleep(900)
+
+                if (rootInActiveWindow?.packageName?.toString() != ROBLOX) return@Thread
+                val afterIcon = grab()
+                val afterLabels = ocr(afterIcon)
+                val stillOpen = afterLabels.any { it.text.contains("Resume", ignoreCase = true) } &&
+                    afterLabels.any { it.text.contains("Leave", ignoreCase = true) } &&
+                    afterLabels.any { it.text.contains("Respawn", ignoreCase = true) }
+                if (stillOpen && hunter?.running() == true) {
+                    val resume = afterLabels.firstOrNull { it.text.equals("Resume", ignoreCase = true) }
+                    if (resume != null) {
+                        Log.print("  (Roblox menu stayed open; using its visible Resume button)")
+                        tap(resume.x * afterIcon.width, resume.y * afterIcon.height)
+                        Thread.sleep(900)
+                    }
+                }
+
+                val verify = grab()
+                val verifyLabels = ocr(verify).map { it.text.lowercase(Locale.ROOT) }
+                val resumed = !(verifyLabels.any { it.contains("resume") } &&
+                    verifyLabels.any { it.contains("leave") } &&
+                    verifyLabels.any { it.contains("respawn") })
+                Log.print(if (resumed) {
+                    "  (3-minute recovery check: Roblox pause menu closed)"
+                } else {
+                    "  (3-minute recovery check: Roblox menu is still open; left it untouched after one recovery attempt)"
+                })
+            } catch (e: Exception) {
+                Log.print("  (3-minute recovery check failed: ${e.message})")
+            } finally {
+                pauseRecoveryRunning = false
+            }
+        }, "roblox-pause-recovery").start()
+    }
 
     override fun grab(): Shot {
         while (true) {

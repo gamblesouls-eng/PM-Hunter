@@ -12,6 +12,8 @@ object Log {
     private var lastSaid: String? = null
     /** Also gets every line (the hunter sends them to the debug webhook). */
     @Volatile var sink: ((String) -> Unit)? = null
+    /** Called when the hunter reports that no encounter has appeared for three minutes. */
+    @Volatile var noEncounterWatchdog: (() -> Unit)? = null
 
     @Synchronized
     fun print(msg: String) {
@@ -19,6 +21,9 @@ object Log {
             lines.addLast(line)
             while (lines.size > 300) lines.removeFirst()
             sink?.invoke(line)
+            if (line.lowercase(Locale.ROOT).contains("no encounter for 3 min")) {
+                noEncounterWatchdog?.invoke()
+            }
         }
         file?.let { runCatching { it.appendText(msg.trimStart('\n') + "\n") } }
         android.util.Log.i("pokehunt", msg)
