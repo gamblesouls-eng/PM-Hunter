@@ -452,7 +452,7 @@ class HuntService : AccessibilityService(), Phone {
      * tap when OCR confirms the actual Roblox pause menu is visible.
      */
     private fun checkAndRecoverPauseMenu() {
-        if (hunter?.running() != true || pauseRecoveryRunning || now() - lastPauseRecovery < 180.0) return
+        if (hunter?.running() != true || pauseRecoveryRunning || (lastPauseRecovery > 0.0 && now() - lastPauseRecovery < 180.0)) return
         lastPauseRecovery = now()
         pauseRecoveryRunning = true
         Thread({
